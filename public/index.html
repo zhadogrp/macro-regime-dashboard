@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>宏观驱动投资决策看板 v11 · 美国</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap">
+  <h1>宏观驱动投资决策看板 v11 · 美国</h1>
+  <div class="meta" id="meta">加载中…</div>
+</div></header>
+<nav><div class="wrap">
+  <a href="#s1">周期阶段</a><a href="#s2">货币政策</a><a href="#s3">利率·信用·美元</a><a href="#s4">资产评分</a>
+  <a href="#s5">利率状态</a><a href="#s6">配置与回测</a><a href="#s7">数据来源</a>
+</div></nav>
+<main class="wrap">
+  <div class="kpis" id="kpis"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+
+  <section id="s1">
+    <h2>模块一 · 周期阶段</h2>
+    <p class="lead">增长与通胀合成指标（120个月滚动z分数），3个月平滑后看3个月变化；变化需越过历史25%分位死区并连续2个月确认才切换方向。数据按发布滞后平移。</p>
+    <div class="grid2">
+      <div><h3>增长 / 通胀合成指标（近20年）</h3><div class="chart"><canvas id="c1"></canvas></div>
+        <h3 style="margin-top:12px">阶段时间线：新规则 vs 旧版 v10 规则</h3>
+        <div id="strip-new" class="strip" aria-label="新规则阶段时间线"></div>
+        <div id="strip-old" class="strip" aria-label="旧规则阶段时间线"></div>
+        <div class="legend" id="qlegend"></div></div>
+      <div><h3>象限概率</h3><div class="bars" id="probs"></div>
+        <h3 style="margin-top:14px">分项（最新可用值）</h3><div class="tbl"><table id="t1"></table></div>
+        <div class="note" id="n1"></div></div>
+    </div>
+  </section>
+
+  <section id="s2">
+    <h2>模块二 · 货币政策（泰勒规则缺口）</h2>
+    <p class="lead">泰勒利率 = r*（纽约联储HLW） + 核心PCE + 0.5×(核心PCE − 2) + 0.5×产出缺口（奥肯法则：−2×失业缺口）。缺口按1985年以来历史分位分为五档。</p>
+    <div class="grid2">
+      <div><div class="chart"><canvas id="c2"></canvas></div></div>
+      <div class="tbl"><table id="t2"></table><div class="note">零利率时期（2009–15、2020–21）名义利率触底，缺口会低估实际宽松程度；Wu-Xia影子利率当前无法稳定获取，暂未拼接。</div></div>
+    </div>
+  </section>
+
+  <section id="s3">
+    <h2>模块三 · 利率 / 信用 / 美元</h2>
+    <p class="lead">近端远期利差（NTFS，Engstrom-Sharpe）、超额债券溢价（EBP，Gilchrist-Zakrajšek）、实际利率与美元3个月变化、政策缺口，全部转成扩展窗口历史分位后合成风险评分（−1 ~ +1）。</p>
+    <div class="grid2">
+      <div><h3>NTFS 与 10Y−2Y（%）、EBP（%）</h3><div class="chart"><canvas id="c3"></canvas></div></div>
+      <div><h3>风险评分分项（+ 为偏多风险资产）</h3><div class="bars" id="rbars"></div>
+        <div class="tbl" style="margin-top:10px"><table id="t3"></table></div></div>
+    </div>
+  </section>
+
+  <section id="s4">
+    <h2>模块四 · 资产评分与股债相关性</h2>
+    <p class="lead">宏观分 = Σ 象限概率 × 象限条件超额收益（向全样本均值收缩，k=24）÷ 波动；动量分 = 12个月超额收益 ÷ 波动（时间序列动量）。两者权重按滚动信息系数（IC）分配，IC≤0 的分量权重为0。</p>
+    <div class="grid2">
+      <div class="tbl"><table id="t4"></table><div class="note" id="n4"></div></div>
+      <div><h3>股债相关性（SPY vs IEF，252日滚动）</h3><div class="chart sm"><canvas id="c4"></canvas></div><div class="note" id="n4b"></div></div>
+    </div>
+  </section>
+
+  <section id="s5">
+    <h2>利率状态 · 统计跳跃模型</h2>
+    <p class="lead">周频特征：10Y、期限利差、实际利率、通胀预期的13周变化（z分数）。K=4，跳跃惩罚λ取使中位持续期≥8周的最小值；替代旧版0.25阈值的9状态规则。</p>
+    <div class="grid2">
+      <div><h3>近5年状态序列</h3><div id="strip-rr" class="strip"></div><div class="legend" id="rlegend"></div>
+        <h3 style="margin-top:12px">周度转移矩阵</h3><div class="tbl"><table id="t5"></table></div><div class="note" id="n5"></div></div>
+      <div><h3>非重叠13周前向收益（各状态）</h3><div class="tbl"><table id="t5b"></table></div></div>
+    </div>
+  </section>
+
+  <section id="s6">
+    <h2>模块六/七 · 配置与回测</h2>
+    <p class="lead">战略配置（SAA）= 风险预算组合（Ledoit-Wolf收缩协方差，60个月）；战术偏离（TAA）在SAA上 ±50% 内倾斜；风控 = 波动率目标 + 回撤预算减仓；偏离>5%才再平衡，单边成本10bp。</p>
+    <div class="seg" role="group" aria-label="风险档位" id="seg"></div>
+    <div id="gate"></div>
+    <div class="grid2">
+      <div><h3>当前推荐权重</h3><div class="tbl"><table id="t6"></table></div><div class="note" id="n6"></div></div>
+      <div><h3>样本外净值（walk-forward）</h3><div class="chart"><canvas id="c6"></canvas></div></div>
+    </div>
+    <h3 style="margin-top:14px">回测表现</h3><div class="tbl"><table id="t6b"></table></div>
+    <div class="note" id="n6b"></div>
+  </section>
+
+  <section id="s7">
+    <h2>数据来源与审计</h2>
+    <p class="lead" id="mode"></p>
+    <h3>交叉核验</h3><div class="tbl"><table id="t7b"></table></div>
+    <h3 style="margin-top:12px">序列清单</h3><div class="tbl"><table id="t7"></table></div>
+  </section>
+</main>
+<footer class="wrap">
+  方法依据：Greetham &amp; Hartnett (2004) 投资时钟；Ilmanen, Maloney &amp; Ross (2014)；Kritzman, Page &amp; Turkington (2012)；Engstrom &amp; Sharpe (2019)；Gilchrist &amp; Zakrajšek (2012)；Holston, Laubach &amp; Williams (2023)；Moskowitz, Ooi &amp; Pedersen (2012)；Ledoit &amp; Wolf (2004)；Shu, Yu &amp; Mulvey (2024)；Bailey et al. (2015) PBO。详见仓库 README。本页为研究工具，不构成投资建议。
+</footer>
+<script src="chart.umd.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

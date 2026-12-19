@@ -1,0 +1,50 @@
+name: Daily macro regime dashboard
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['pipeline.py', 'public/**', '.github/workflows/daily.yml']
+  schedule:
+    - cron: '30 22 * * 1-5'   # 美东收盘后（UTC 22:30）
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Build data.json
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: |
+          if [ -z "$FRED_API_KEY" ]; then
+            echo "::warning::未设置 FRED_API_KEY 仓库密钥，本次发布仓库内的快照 data.json（不更新数据）"
+          else
+            python pipeline.py
+          fi
+      - name: Validate
+        run: python -c "import json;d=json.load(open('public/data.json'));assert d['m1']['quad'] and d['m6']['alloc'];print(d['generated'],d['fred_mode'])"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: data-${{ github.run_id }}
+          path: public/data.json
+          retention-days: 90
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - id: deployment
+        uses: actions/deploy-pages@v4
