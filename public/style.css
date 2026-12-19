@@ -53,3 +53,7 @@ footer a{color:var(--acc)}
 .skeleton{height:120px;background:linear-gradient(90deg,#eef2f7,#f8fafc,#eef2f7);background-size:200% 100%;animation:sh 1.4s infinite;border-radius:8px}
 @keyframes sh{to{background-position:-200% 0}}
 @media (max-width:560px){main{padding:10px}section{padding:12px}.kpi b{font-size:18px}.chart{height:220px}}
+.grid2>*,.kpis>*,main,section{min-width:0}
+html,body{overflow-x:hidden}
+.tbl table{width:100%}
+@media (max-width:560px){.kpis{grid-template-columns:1fr 1fr}.bars .row{grid-template-columns:76px 1fr 48px}td,th{font-size:12px}}
