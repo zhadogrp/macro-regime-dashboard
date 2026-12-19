@@ -1,0 +1,12 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          pip install -q yfinance pandas
+          curl -s -A "Mozilla/5.0" -o a.csv -w "fred %{http_code}\n" "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CFNAI,DGS2"; head -2 a.csv; tail -2 a.csv
+          curl -s -o w.xlsx -L -w "wuxia %{http_code} %{content_type}\n" https://www.atlantafed.org/-/media/documents/datafiles/cqer/research/wu-xia-shadow-federal-funds-rate/WuXiaShadowRate.xlsx
+          curl -s -o h.xlsx -L -w "hlw %{http_code} %{content_type}\n" https://www.newyorkfed.org/medialibrary/media/research/economists/williams/data/Holston_Laubach_Williams_current_estimates.xlsx
+          python -c "import yfinance as yf;print(yf.download(['SPY','BIL'],period='5d',progress=False)['Close'].tail(2))"
