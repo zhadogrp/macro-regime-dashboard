@@ -63,7 +63,10 @@ ASSET_NAMES = {"SPY": "美股大盘", "EFA": "发达市场股票", "IEF": "7-10�
 PROFILES = {"保守型": {"vol": 0.06, "dd": 0.10, "budget": [0.5, 0.5, 1.5, 1.5, 1, 1]},
             "均衡型": {"vol": 0.08, "dd": 0.15, "budget": [1, 1, 1, 1, 1, 1]},
             "进取型": {"vol": 0.11, "dd": 0.25, "budget": [2, 2, 0.75, 0.75, 1, 1]}}
-DEFAULT_CFG = {"tilt": 0.5, "mom": 12, "band_q": 0.25, "confirm": 2, "overlay": True}
+# cli_w：OECD CLI 在增长合成中的相对权重（其余 5 个同步分项各为 1）。
+# 先验设定为 2：CLI 本身是多指标合成的领先指标，占增长合成约 2/7≈29%；不按回测夏普挑选。
+DEFAULT_CFG = {"tilt": 0.5, "mom": 12, "band_q": 0.25, "confirm": 2, "overlay": True, "cli_w": 2.0}
+CLI_SWEEP = [0.0, 0.5, 1.0, 2.0, 3.0]
 COST = 0.001          # 单边 10bp
 REB_THRESHOLD = 0.05  # 任一资产偏离 >5% 才再平衡
 QUADS = ["复苏", "过热", "滞胀", "衰退"]
@@ -247,7 +250,7 @@ def ser(s, nd=4):
 
 
 # ---------------------------------------------------------------- 模块一：周期阶段
-def module1(macro, hlw, band_q=0.25, ma=3, confirm=2):
+def module1(macro, hlw, band_q=0.25, ma=3, confirm=2, cli_w=2.0):
     m = {k: to_month(s, lag) for k, (s, lag) in macro.items() if k not in ("FEDFUNDS", "NROU")}
     idx = pd.period_range("1967-01", pd.Timestamp.today().to_period("M"), freq="M")
     m = {k: v.reindex(idx).ffill(limit=3) for k, v in m.items()}
@@ -257,7 +260,11 @@ def module1(macro, hlw, band_q=0.25, ma=3, confirm=2):
                       "OECD CLI(偏离100)": m["OECD_CLI"] - 100})
     core3m = ((m["CPILFESL"] / m["CPILFESL"].shift(3)) ** 4 - 1) * 100
     inf = pd.DataFrame({"CPI同比": yoy(m["CPIAUCSL"]), "核心CPI同比": yoy(m["CPILFESL"]), "核心PCE同比": yoy(m["PCEPILFE"]), "核心CPI 3M年化": core3m})
-    G = g.apply(rz).mean(axis=1, skipna=True).where(g.apply(rz).notna().sum(axis=1) >= 3)
+    gz = g.apply(rz)
+    wv = pd.Series(1.0, index=gz.columns)
+    wv["OECD CLI(偏离100)"] = cli_w
+    wsum = gz.notna().mul(wv, axis=1).sum(axis=1)
+    G = (gz.mul(wv, axis=1).sum(axis=1, min_count=1) / wsum.replace(0, np.nan)).where(gz.drop(columns="OECD CLI(偏离100)").notna().sum(axis=1) >= 3)
     I = inf.apply(rz).mean(axis=1, skipna=True).where(inf.apply(rz).notna().sum(axis=1) >= 2)
     out = pd.DataFrame({"G": G, "I": I})
     for k in ("G", "I"):
@@ -647,7 +654,7 @@ def main():
     macro, daily, ebp, hlw = load_all()
     cross_checks(daily, macro)
     px = load_prices()
-    m1, gcomp, icomp = module1(macro, hlw, DEFAULT_CFG["band_q"], 3, DEFAULT_CFG["confirm"])
+    m1, gcomp, icomp = module1(macro, hlw, DEFAULT_CFG["band_q"], 3, DEFAULT_CFG["confirm"], DEFAULT_CFG["cli_w"])
     m2 = module2(macro, hlw, daily)
     d3, m3, comp3 = module3(daily, ebp, m2)
     p, ret, cash = monthly_returns(px, m3)
@@ -664,16 +671,26 @@ def main():
         nav = nav.rename(columns={"策略": "SAA+TAA+风控"})
         bt[nm] = {"nav": nav, "turn": turn, "perf": perf(nav, cash_bt), "extra": extra}
     # PBO：参数网格（均衡型）
-    grid = [dict(tilt=a, mom=b, band_q=c, confirm=f, overlay=o) for a in (0.5, 1.0) for b in (6, 12) for c in (0.25, 0.5)
-            for f in (1, 2) for o in (True, False)]
+    grid = [dict(tilt=a, mom=b, band_q=c, confirm=f, overlay=o, cli_w=w) for a in (0.5, 1.0) for b in (6, 12) for c in (0.25, 0.5)
+            for f in (1, 2) for o in (True, False) for w in (1.0, 2.0)]
     cols, m1_cache = [], {}
     for cfg in grid:
-        key = (cfg["band_q"], cfg["confirm"])
+        key = (cfg["band_q"], cfg["confirm"], cfg["cli_w"])
         if key not in m1_cache:
-            m1_cache[key] = module1(macro, hlw, cfg["band_q"], 3, cfg["confirm"])[0]
+            m1_cache[key] = module1(macro, hlw, cfg["band_q"], 3, cfg["confirm"], cfg["cli_w"])[0]
         nav, _, _ = backtest(ret_bt, cash_bt, m1_cache[key], m3, cfg, PROFILES["均衡型"])
         cols.append(nav["策略"].pct_change().dropna().rename(json.dumps(cfg, ensure_ascii=False)))
     M = pd.concat(cols, axis=1).dropna()
+    # CLI 权重敏感性（均衡型，其余参数取默认）
+    cli_sweep = []
+    for w in CLI_SWEEP:
+        m1w = module1(macro, hlw, DEFAULT_CFG["band_q"], 3, DEFAULT_CFG["confirm"], w)[0]
+        navw, turnw, _ = backtest(ret_bt, cash_bt, m1w, m3, {**DEFAULT_CFG, "cli_w": w}, PROFILES["均衡型"])
+        pw = perf(navw, cash_bt)["策略"]
+        st = switch_stats(m1w["quad"])
+        cli_sweep.append({"w": w, "share": w / (5 + w), "Sharpe": pw["Sharpe"], "CAGR": pw["CAGR"], "MaxDD": pw["MaxDD"],
+                          "turnover_yr": float(np.mean(turnw) * 12), "switches_per_year": st["switches_per_year"],
+                          "quad_now": m1w["quad"].dropna().iloc[-1], "default": w == DEFAULT_CFG["cli_w"]})
     pbo, logits = pbo_cscv(M.values)
     sh = (M.mean() / M.std() * np.sqrt(12)).sort_values(ascending=False)
 
@@ -754,7 +771,7 @@ def main():
                "bt": {nm: {"perf": v["perf"], "turnover_yr": float(np.mean(v["turn"]) * 12),
                            "nav": {"t": [str(i) for i in v["nav"].index], **{k: v["nav"][k].tolist() for k in v["nav"]}}} for nm, v in bt.items()},
                "pbo": pbo, "pbo_n": len(grid), "taa_pass": taa_pass, "pbo_top": [{"cfg": k, "sharpe": float(v)} for k, v in sh.head(5).items()],
-               "default_cfg": DEFAULT_CFG, "cost_bp": COST * 1e4, "reb": REB_THRESHOLD},
+               "default_cfg": DEFAULT_CFG, "cli_sweep": cli_sweep, "cost_bp": COST * 1e4, "reb": REB_THRESHOLD},
         "audit": AUDIT, "cross": CROSS,
     }
     OUT.parent.mkdir(exist_ok=True)

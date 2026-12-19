@@ -38,6 +38,10 @@
     $('probs').innerHTML = QS.map((q) => `<div class="row"><span>${q}</span><div class="track"><div class="fill" style="left:0;width:${(m1.probs[q] * 100).toFixed(1)}%;background:${QC[q]}"></div></div><span class="num">${pct(m1.probs[q], 0)}</span></div>`).join('');
     const rows1 = [...Object.entries(m1.comp_g).map(([k, v]) => ['增长', k, f(v)]), ...Object.entries(m1.comp_i).map(([k, v]) => ['通胀', k, f(v) + '%'])];
     table('t1', ['维度', '分项', '数值'], rows1);
+    const sw = m6.cli_sweep || [];
+    table('t1w', ['CLI权重', '占增长合成', '夏普', '年化', '最大回撤', '年切换', '当前阶段'],
+      sw.map((r) => [(r.default ? '▶ ' : '') + r.w, pct(r.share, 0), f(r.Sharpe), pct(r.CAGR, 1), pct(r.MaxDD, 1), f(r.switches_per_year), r.quad_now]));
+    $('n1w').innerHTML = `其余 5 个增长分项权重均为 1。默认权重 ${m6.default_cfg.cli_w}（▶）为先验设定，不按回测择优；PBO 网格已包含 CLI 权重 1 与 2。OECD CLI 无历史版本，回测含修订带来的前视偏差。`;
     $('n1').innerHTML = `增长趋势 ${sgn(m1.G_tr)}（死区 ±${f(m1.G_band)}），通胀趋势 ${sgn(m1.I_tr)}（死区 ±${f(m1.I_band)}）。HLW产出缺口 ${sgn(m1.gap_hlw)}%（水平维度）。OECD领先指标 ${f(m1.oecd.value)}（${m1.oecd.asof}，月变化 ${sgn(m1.oecd.chg1)}，6个月 ${sgn(m1.oecd.chg6)}）→ OECD相位：<b>${m1.oecd.phase}</b>。1990年以来：新规则每年切换 ${m1.switch_new.switches_per_year} 次，旧规则 ${m1.switch_old.switches_per_year} 次。`;
 
     // 模块二
