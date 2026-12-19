@@ -32,13 +32,13 @@
     // 模块一
     const s = m1.series;
     new Chart($('c1'), { type: 'line', data: { labels: s.t, datasets: [
-      { label: '增长合成(3M平滑)', data: s.G, borderColor: '#2563eb' }, { label: '通胀合成(3M平滑)', data: s.I, borderColor: '#d97706' }] }, options: base() });
+      { label: '增长合成(3M平滑)', data: s.G, borderColor: '#2563eb' }, { label: '通胀合成(3M平滑)', data: s.I, borderColor: '#d97706' }, { label: 'OECD CLI−100', data: s.cli, borderColor: '#059669', borderDash: [4, 3] }] }, options: base() });
     strip('strip-new', s.quad, QC); strip('strip-old', s.quad_old, QC);
     $('qlegend').innerHTML = QS.map((q) => `<span><i style="background:${QC[q]}"></i>${q}</span>`).join('') + `<span>上：新规则（平均持续 ${m1.switch_new.mean_duration_m} 个月）· 下：旧规则（${m1.switch_old.mean_duration_m} 个月）</span>`;
     $('probs').innerHTML = QS.map((q) => `<div class="row"><span>${q}</span><div class="track"><div class="fill" style="left:0;width:${(m1.probs[q] * 100).toFixed(1)}%;background:${QC[q]}"></div></div><span class="num">${pct(m1.probs[q], 0)}</span></div>`).join('');
     const rows1 = [...Object.entries(m1.comp_g).map(([k, v]) => ['增长', k, f(v)]), ...Object.entries(m1.comp_i).map(([k, v]) => ['通胀', k, f(v) + '%'])];
     table('t1', ['维度', '分项', '数值'], rows1);
-    $('n1').innerHTML = `增长趋势 ${sgn(m1.G_tr)}（死区 ±${f(m1.G_band)}），通胀趋势 ${sgn(m1.I_tr)}（死区 ±${f(m1.I_band)}）。HLW产出缺口 ${sgn(m1.gap_hlw)}%（水平维度）。1990年以来：新规则每年切换 ${m1.switch_new.switches_per_year} 次，旧规则 ${m1.switch_old.switches_per_year} 次。`;
+    $('n1').innerHTML = `增长趋势 ${sgn(m1.G_tr)}（死区 ±${f(m1.G_band)}），通胀趋势 ${sgn(m1.I_tr)}（死区 ±${f(m1.I_band)}）。HLW产出缺口 ${sgn(m1.gap_hlw)}%（水平维度）。OECD领先指标 ${f(m1.oecd.value)}（${m1.oecd.asof}，月变化 ${sgn(m1.oecd.chg1)}，6个月 ${sgn(m1.oecd.chg6)}）→ OECD相位：<b>${m1.oecd.phase}</b>。1990年以来：新规则每年切换 ${m1.switch_new.switches_per_year} 次，旧规则 ${m1.switch_old.switches_per_year} 次。`;
 
     // 模块二
     new Chart($('c2'), { type: 'line', data: { labels: m2.series.t, datasets: [

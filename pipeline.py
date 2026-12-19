@@ -124,8 +124,29 @@ def audit(sid, name, source, s, freq, lag, mode, limit_days):
                   "lag": lag, "mode": mode, "age_days": int(age), "fresh": bool(age <= limit_days)})
 
 
+OECD_CLI_URL = ("https://sdmx.oecd.org/public/rest/data/OECD.SDD.STES,DSD_STES@DF_CLI,/USA.M.LI...AA...H"
+                "?startPeriod=1955-01&format=csv")
+
+
+def oecd_cli():
+    """OECD 美国综合领先指标（CLI，振幅调整，长期趋势=100）。OECD 不提供历史版本，只能用最新修订值。"""
+    try:
+        d, mode = pd.read_csv(BytesIO(http(OECD_CLI_URL, timeout=90))), "OECD SDMX 最新修订值(无历史版本)"
+    except Exception as e:  # noqa: BLE001
+        f = DEVCACHE / "OECD_CLI.csv"
+        if not f.exists():
+            raise
+        print("OECD API 失败，用本地缓存", e, file=sys.stderr)
+        d, mode = pd.read_csv(f), "本地开发缓存(最新值)"
+    s = pd.Series(pd.to_numeric(d["OBS_VALUE"], errors="coerce").values, index=pd.to_datetime(d["TIME_PERIOD"]))
+    return s.sort_index().dropna(), mode
+
+
 def load_all():
     macro, daily = {}, {}
+    cli, cmode = oecd_cli()
+    macro["OECD_CLI"] = (cli, 1)
+    audit("OECD_CLI", "OECD美国综合领先指标(CLI)", "OECD SDMX API", cli, "月", "1个月", cmode, 75)
     for sid, (name, lag, fr) in MACRO.items():
         s, mode = fred(sid, first_release=fr)
         macro[sid] = (s, lag)
@@ -232,7 +253,8 @@ def module1(macro, hlw, band_q=0.25, ma=3, confirm=2):
     m = {k: v.reindex(idx).ffill(limit=3) for k, v in m.items()}
     yoy = lambda s: s.pct_change(12, fill_method=None) * 100
     g = pd.DataFrame({"CFNAI(3M均值)": m["CFNAI"].rolling(3).mean(), "工业生产同比": yoy(m["INDPRO"]), "非农同比": yoy(m["PAYEMS"]),
-                      "实际收入同比": yoy(m["W875RX1"]), "失业率6M改善": -(m["UNRATE"] - m["UNRATE"].shift(6))})
+                      "实际收入同比": yoy(m["W875RX1"]), "失业率6M改善": -(m["UNRATE"] - m["UNRATE"].shift(6)),
+                      "OECD CLI(偏离100)": m["OECD_CLI"] - 100})
     core3m = ((m["CPILFESL"] / m["CPILFESL"].shift(3)) ** 4 - 1) * 100
     inf = pd.DataFrame({"CPI同比": yoy(m["CPIAUCSL"]), "核心CPI同比": yoy(m["CPILFESL"]), "核心PCE同比": yoy(m["PCEPILFE"]), "核心CPI 3M年化": core3m})
     G = g.apply(rz).mean(axis=1, skipna=True).where(g.apply(rz).notna().sum(axis=1) >= 3)
@@ -280,6 +302,13 @@ def module1(macro, hlw, band_q=0.25, ma=3, confirm=2):
     gap = hlw["gap"].copy()
     gap.index = gap.index.to_period("M") + 4
     out["gap_hlw"] = gap.reindex(idx).ffill(limit=6)
+    # OECD 官方相位：CLI 相对 100 的水平 × 月度变化方向
+    cl = m["OECD_CLI"]
+    ch = cl.diff()
+    out["cli"] = cl
+    out["cli_phase"] = np.select([(cl >= 100) & (ch > 0), (cl >= 100) & (ch <= 0), (cl < 100) & (ch <= 0), (cl < 100) & (ch > 0)],
+                                 ["扩张", "下行", "放缓", "复苏"], default=None)
+    out["cli_phase"] = out["cli_phase"].where(cl.notna() & ch.notna())
     return out.dropna(subset=["G", "I"], how="all"), g, inf
 
 
@@ -698,9 +727,13 @@ def main():
         "m1": {"asof": str(last.name), "quad": last["quad"], "quad_old": last["quad_old"],
                "probs": {q: last["P_" + q] for q in QUADS}, "G": last["G"], "I": last["I"], "G_tr": last["G_tr"], "I_tr": last["I_tr"],
                "G_band": last["G_band"], "I_band": last["I_band"], "gap_hlw": m1["gap_hlw"].dropna().iloc[-1],
-               "comp_g": gcomp.iloc[-1].to_dict(), "comp_i": icomp.iloc[-1].to_dict(),
+               "comp_g": gcomp.iloc[-1].to_dict(),
+               "oecd": {"asof": str(m1["cli"].dropna().index[-1] - 1), "value": m1["cli"].dropna().iloc[-1],
+                        "chg1": m1["cli"].diff().dropna().iloc[-1], "chg6": m1["cli"].diff(6).dropna().iloc[-1],
+                        "phase": m1["cli_phase"].dropna().iloc[-1]}, "comp_i": icomp.iloc[-1].to_dict(),
                "switch_new": switch_stats(m1["quad"]), "switch_old": switch_stats(m1["quad_old"]),
                "series": {"t": [str(i) for i in m1.index[-240:]], "G": m1["G_sm"].iloc[-240:].tolist(), "I": m1["I_sm"].iloc[-240:].tolist(),
+                          "cli": (m1["cli"] - 100).iloc[-240:].tolist(),
                           "quad": m1["quad"].iloc[-240:].tolist(), "quad_old": m1["quad_old"].iloc[-240:].tolist(),
                           **{q: m1["P_" + q].iloc[-240:].tolist() for q in QUADS}}},
         "m2": {"asof": str(m2l.name), **{k: m2l[k] for k in ("ff", "core_pce", "rstar", "u_gap", "taylor", "policy_gap", "real_gap", "policy_pct", "bs_26w")},
