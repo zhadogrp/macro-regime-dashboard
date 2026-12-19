@@ -21,7 +21,7 @@
     $('meta').textContent = `更新 ${d.generated} · 宏观截至 ${m1.asof} · 市场截至 ${m3.latest_daily_date}`;
     const topP = QS.reduce((a, b) => (m1.probs[a] > m1.probs[b] ? a : b));
     const kp = [
-      ['周期阶段', m1.quad, `概率最高：${topP} ${pct(m1.probs[topP], 0)} · 旧规则：${m1.quad_old}`, QC[m1.quad]],
+      ['周期阶段', m1.quad, (topP === m1.quad ? `已确认 · 概率最高 ${pct(m1.probs[topP], 0)}` : `已确认；${topP} 概率最高 ${pct(m1.probs[topP], 0)}，待确认`) + ` · 旧规则：${m1.quad_old}`, QC[m1.quad]],
       ['货币政策', m2.label, `泰勒缺口 ${f(m2.policy_gap)}pp · 分位 ${pct(m2.policy_pct, 0)}`, '#1e40af'],
       ['风险评分', f(m3.risk_score), '−1 偏防御 / +1 偏进攻', m3.risk_score >= 0 ? '#047857' : '#b91c1c'],
       ['利率状态', rr.current.split('·')[0], rr.current.split('·')[1] + ` · ${rr.current_date}`, '#0f766e'],
