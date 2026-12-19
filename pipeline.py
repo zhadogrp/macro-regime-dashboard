@@ -172,7 +172,17 @@ def cross_checks(daily, macro):
 def load_prices():
     import yfinance as yf
     tick = SAA_ASSETS + ["BIL"]
-    px = yf.download(tick, start="2003-01-01", auto_adjust=True, progress=False)["Close"][tick]
+    px = yf.download(tick, start="2003-01-01", auto_adjust=True, progress=False, threads=False)["Close"].reindex(columns=tick)
+    for t in tick:  # 逐个重试缺失的代码（yfinance 缓存锁/限流）
+        for _ in range(3):
+            if px[t].notna().sum() > 1000:
+                break
+            time.sleep(3)
+            r = yf.download(t, start="2003-01-01", auto_adjust=True, progress=False, threads=False)["Close"]
+            r = r.iloc[:, 0] if isinstance(r, pd.DataFrame) else r
+            px[t] = r.reindex(px.index) if len(px.index) else r
+        if px[t].notna().sum() <= 1000:
+            raise RuntimeError(f"Yahoo 价格下载失败：{t}")
     for t in tick:
         audit(t, ASSET_NAMES[t], "Yahoo Finance(非官方)", px[t], "日", "0", "复权收盘价", 7)
     return px
