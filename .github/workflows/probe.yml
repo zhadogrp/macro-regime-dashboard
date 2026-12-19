@@ -6,8 +6,8 @@ jobs:
     steps:
       - run: |
           UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36"
-          for i in 1 2; do curl --http1.1 -s -m 60 -A "$UA" -o a.csv -w "fred %{http_code}\n" "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CFNAI,DGS2" || true; head -c 200 a.csv; echo; done
-          curl --http1.1 -s -m 60 -w "fredapi %{http_code}\n" "https://api.stlouisfed.org/fred/series?series_id=GNPCA&api_key=abcdefghijklmnopqrstuvwxyz123456" | head -c 300; echo
+          for i in 1 2; do curl --http1.1 -s -m 60 -A "$UA" -o a.csv -w "fred %{http_code}\n" "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CFNAI,DGS2" || true; head -c 200 a.csv 2>/dev/null; echo; done
+          curl --http1.1 -s -m 60 -w "fredapi %{http_code}\n" "https://api.stlouisfed.org/fred/series?series_id=GNPCA&api_key=abcdefghijklmnopqrstuvwxyz123456" | head -c 300 || true; echo; curl -s -m 60 -o b.csv -w "bls %{http_code}\n" https://api.bls.gov/publicAPI/v2/timeseries/data/CUSR0000SA0 || true; head -c 200 b.csv; echo; curl -s -m 60 -L -o t.csv -w "treas %{http_code}\n" "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page&_format=csv" || true; head -c 200 t.csv; echo
           pip install -q pandas-datareader yfinance
           python -c "import pandas_datareader.data as w;print(w.DataReader(['CFNAI'],'fred','2026-01-01').tail(2))" || true
           curl -s -o w.xlsx -L -m 60 -w "wuxia %{http_code} %{content_type}\n" https://www.atlantafed.org/-/media/documents/datafiles/cqer/research/wu-xia-shadow-federal-funds-rate/WuXiaShadowRate.xlsx || true
